@@ -7,6 +7,7 @@ function jsonReply(array $data,int $status=200): never {http_response_code($stat
 function bearerOK(string $value): bool {return hash_equals('Bearer '.config()['sync_token'],$value);}
 $route=$_GET['route']??'health';
 try {
+    if($route==='mcp'){require_once __DIR__.'/mcp.php';mcpHttp();}
     if($route==='health')jsonReply(['ok'=>true,'service'=>'flodo-open','version'=>1]);
     if($route==='webhook'){
         if($_SERVER['REQUEST_METHOD']!=='POST'||!hash_equals(config()['webhook_secret'],$_SERVER['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN']??''))jsonReply(['error'=>'unauthorized'],401);

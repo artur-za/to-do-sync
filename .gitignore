@@ -23,3 +23,5 @@ server/config.php
 *.mobileprovision
 __pycache__/
 public/
+
+node_modules/

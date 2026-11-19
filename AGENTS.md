@@ -23,6 +23,13 @@ Read README.md and DEPLOY.md before acting. Use docs/SSH.md or docs/VERCEL.md fo
 
 - Existing task columns are user-owned. Never move tasks based on clock, week boundaries, overdue status or deadline edits. Apply scheduling defaults only when creating a task. Explicit drag/drop, move, complete/reopen remain user actions. Preserve this invariant in every client and backend.
 
+## MCP
+
+- MCP uses a separate API key, never the Mac sync token or Telegram token. Only SHA-256 key hashes are stored in `meta` under `mcp-key:<id>`; include these rows in full database migration/backups.
+- The `route=mcp` endpoint must be routed before Mac Bearer authentication. It accepts only MCP keys, validates Origin when present and uses stateless Streamable HTTP. No OAuth or anonymous task access.
+- Existing-task writes require `expected_version`; keep compare-and-swap and revision updates in one transaction. Deletes retain an undo archive plus tombstone. Never bypass column ownership when adding tools.
+- See docs/MCP.md. Run `php server/tests/mcp.php`, HTTP tests, and PostgreSQL CI after backend changes. Do not print API keys or include them in plugin archives.
+
 ## Preserve data
 
 - Never replace/delete an existing database or reset epoch to fix a deployment error. Back up SQLite with backup API/VACUUM INTO, PostgreSQL with provider snapshots/pg_dump.

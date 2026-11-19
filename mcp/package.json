@@ -1,0 +1,7 @@
+{
+  "name": "flodo-open-mcp-verification",
+  "private": true,
+  "type": "module",
+  "scripts": {"smoke": "node smoke.mjs"},
+  "devDependencies": {"@modelcontextprotocol/sdk": "1.32.2"}
+}

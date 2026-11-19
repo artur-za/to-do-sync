@@ -62,7 +62,7 @@ def prepare(settings_path, output):
     for asset in ASSETS:
         shutil.copy2(ROOT / 'mini-app' / asset, mini_dir / asset)
     (mini_dir / 'config.mjs').write_text('export const BOT_USERNAME=' + json.dumps(settings['bot_username']) + ";\nexport const API_URL='../index.php?route=mini-sync';\n")
-    for asset in ['install.php', 'admin.php', 'cron.py']:
+    for asset in ['install.php', 'admin.php', 'cron.py', 'mcp-key.php']:
         shutil.copy2(ROOT / 'deploy' / asset, output / asset)
     private_json(output / 'client.json', {'endpoint': base + '/index.php?route=sync', 'token': settings['sync_token']})
     (output / 'public-url.txt').write_text(base)
