@@ -35,7 +35,15 @@ For an existing deployment, both helpers also accept `--config /PRIVATE/config.p
 - Access tokens expire in 1 hour; refresh grants expire after 30 days. Refresh tokens rotate; replay revokes the grant family. The `oauth-revoke` endpoint supports RFC 7009 revocation. Revoking the owner MCP key invalidates every linked OAuth grant immediately.
 - Only token hashes are persisted in the existing `meta` table. Preserve **all oauth:* and mcp-key:* rows** in full backups/migrations.
 
-The portable plugin now defaults to OAuth with the pre-registered public client. Install/update it, choose Connect, then authenticate on the Flodo page. In a manually created ChatGPT MCP connection, select OAuth and provide the public client ID above, leaving the secret empty. An OAuth server/SDK test does not prove that the user completed ChatGPT's final connection; report that step separately.
+The portable plugin defaults to OAuth with the pre-registered public client. Uploading or updating its ZIP does **not** prove that ChatGPT registered an MCP connection or exposes a Connect button. For the direct ChatGPT connection, use ChatGPT **on the web**:
+
+1. Open [ChatGPT Plugins](https://chatgpt.com/plugins), select **+**, then **Add custom MCP server**.
+2. Enter `Flodo Open` and the deployed MCP resource URL above.
+3. Select **OAuth**, supply client ID `flodo-open-chatgpt`, and leave the client secret empty (public client; token endpoint auth method `none`). If scopes are requested, use `tasks:read tasks:write`.
+4. Review the connection warning and choose **Create as a plugin**. Authenticate with the owner MCP key on the HTTPS **Flodo** consent page.
+5. Install the resulting plugin, start a new conversation, select it using `@`, and verify that it can read the owner's tasks. A server/SDK test alone does not verify this ChatGPT step.
+
+If the custom-MCP menu is missing, inspect the user's actual interface and account/workspace restrictions; do not send them back to a package's nonexistent Connect button or claim that a ZIP upload completed authentication. See the [official connection guide](https://developers.openai.com/plugins/deploy/connect-chatgpt). A registered MCP connection may subsequently be mapped into a skill package using its verified identifier; never invent that identifier.
 
 ## Issue, inspect and revoke keys
 
