@@ -28,8 +28,15 @@ const page=await fetch(redirect);assert.equal(page.status,200);assert.equal(page
 const cookie=page.headers.get('set-cookie').split(';')[0],html=await page.text();
 const hidden=name=>new RegExp('name="'+name+'" value="([^"]+)"').exec(html)[1];
 const form=new URLSearchParams({request:hidden('request'),csrf:hidden('csrf'),decision:'allow',api_key:process.env.FLODO_MCP_TEST_API_KEY});
-const approved=await fetch(info.authorizationServerMetadata.authorization_endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Origin:redirect.origin,Cookie:cookie},body:form,redirect:'manual'});
-assert.equal(approved.status,303);const callback=new URL(approved.headers.get('location'));assert.equal(callback.searchParams.get('state'),state);assert.equal(callback.searchParams.get('iss'),info.authorizationServerMetadata.issuer);
+const approved=await fetch(info.authorizationServerMetadata.authorization_endpoint,{
+ method:'POST',headers:{Accept:'text/html','Content-Type':'application/x-www-form-urlencoded',Origin:redirect.origin,Cookie:cookie},body:form,redirect:'manual'
+});
+assert.equal(approved.status,200);
+const returnPage=await approved.text();
+const callback=new URL(/<a href="([^"]+)"/.exec(returnPage)[1].replaceAll('&amp;','&'));
+assert.equal(callback.origin+callback.pathname,provider.redirectUrl);
+assert.equal(callback.searchParams.get('state'),state);
+assert.equal(callback.searchParams.get('iss'),info.authorizationServerMetadata.issuer);
 assert.equal(await auth(provider,{serverUrl:endpoint,authorizationCode:callback.searchParams.get('code')}),'AUTHORIZED');assert.ok(tokens.access_token.startsWith('flodo_at_'));
 console.log('PASS: official SDK discovers issuer, opens owner form, completes PKCE and validates the token response');
 const client=new Client({name:'OAuth verification',version:'1.0'}),transport=new StreamableHTTPClientTransport(endpoint,{authProvider:provider});let taskID;

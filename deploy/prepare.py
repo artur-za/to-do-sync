@@ -19,6 +19,23 @@ def https_url(value):
         raise ValueError('Use an absolute HTTPS URL without credentials, query or fragment')
     return value.rstrip('/')
 
+def apache_policy(base):
+    parsed = urlparse(https_url(base))
+    authority = parsed.netloc
+    if not re.fullmatch(r'(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:]+\])(?::[0-9]+)?', authority):
+        raise ValueError('Use a DNS hostname or IP address for the HTTPS endpoint')
+    # Only the web server's TLS flag is trusted. A reverse proxy must expose it
+    # to Apache as HTTPS=on after terminating TLS.
+    plain = "RewriteCond %{HTTPS} !^on$ [NC]\nRewriteCond %{ENV:HTTPS} !^on$ [NC]\n"
+    return ("Options -Indexes\nDirectoryIndex index.php\nRewriteEngine On\n"
+            + "RewriteRule ^private(?:/|$) - [F,END,NC]\n"
+            + plain + "RewriteCond %{REQUEST_METHOD} !^(GET|HEAD)$ [OR]\n"
+            + "RewriteCond %{QUERY_STRING} !^$\nRewriteRule ^ - [F,END]\n"
+            + plain + "RewriteRule ^ https://" + authority + "%{REQUEST_URI} [R=302,END]\n"
+            + "RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]\n"
+            + "SetEnvIf Authorization \"(.*)\" HTTP_AUTHORIZATION=$1\n"
+            + "Header always set Strict-Transport-Security \"max-age=86400\"\n")
+
 def private_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     tmp = path.with_suffix('.tmp')
@@ -59,10 +76,11 @@ def prepare(settings_path, output):
     config_path.chmod(0o600)
     mini_dir = output / 'public/mini'
     mini_dir.mkdir(parents=True)
+    (output / 'public/.htaccess').write_text(apache_policy(base))
     for asset in ASSETS:
         shutil.copy2(ROOT / 'mini-app' / asset, mini_dir / asset)
     (mini_dir / 'config.mjs').write_text('export const BOT_USERNAME=' + json.dumps(settings['bot_username']) + ";\nexport const API_URL='../index.php?route=mini-sync';\n")
-    for asset in ['install.php', 'admin.php', 'cron.py', 'mcp-key.php', 'oauth-setup.php', 'oauth-discovery.php']:
+    for asset in ['install.php', 'admin.php', 'cron.py', 'mcp-key.php', 'oauth-setup.php', 'oauth-discovery.php', 'rotate-bot-token.php']:
         shutil.copy2(ROOT / 'deploy' / asset, output / asset)
     private_json(output / 'client.json', {'endpoint': base + '/index.php?route=sync', 'token': settings['sync_token']})
     (output / 'public-url.txt').write_text(base)

@@ -82,3 +82,17 @@ ssh MY_HOST 'php /home/MY_USER/flodo-private/admin.php client-config "https://to
 Follow [MAC.md](MAC.md) and the acceptance checklist in [DEPLOY.md](../DEPLOY.md). Health alone is not completion. Keep logs/backups private and apply an appropriate retention policy.
 
 Update by preparing a new bundle with the SAME settings, uploading it and rerunning install.php. Existing config is retained, not regenerated. Change configuration intentionally on the server before deployment when necessary. Old `releases/` directories are available for code rollback; point `src` to the previous release atomically. Restore DB only when needed and with writers stopped. Do not restore SQLite on top of an active WAL.
+
+Use Apache 2.4 with mod_rewrite and mod_headers for the deployed HTTPS policy. At a TLS-terminating proxy, expose the trusted HTTPS flag to Apache. Check a public HTTPS GET, an authenticated HTTPS sync, and an anonymous HTTP POST. The POST must be rejected before the app handles it. Some shared hosts serve static assets directly from nginx, outside .htaccess. HSTS covers the hostname for one day.
+
+Before moving a live SQLite installation, verify **from web PHP** that it can actually read a harmless fixture, include code, and open a disposable SQLite database in the proposed private location. CLI access and is_readable() are insufficient on isolated hosting. Keep isolation enabled. When a provider prevents a private directory outside the web root, use a supported private storage or hosting configuration before migrating.
+
+After a BotFather reissue, run rotate-bot-token.php via SSH with the absolute private config path and the replacement on private stdin. It verifies the bot ID with Telegram before atomic replacement. Update any private installer settings used for later deployments. An open Mini App may need to reopen once after rotation.
+
+For a portable encrypted snapshot of a live SQLite installation use deploy/encrypted-backup.py with a private backup directory outside all document roots. Generate an age hybrid identity with `age-keygen -pq -o recovery-key.txt` on a trusted device. Store the recovery key in a password manager or a separate protected backup. Export only the public recipient with `age-keygen -y recovery-key.txt > recipients.txt`. On the server run:
+
+```sh
+python3 encrypted-backup.py --database /PRIVATE/data/flodo.sqlite --recipients /PRIVATE/recipients.txt --output /BACKUPS/flodo-01.sqlite.age
+```
+
+The command prints the digest of the consistent, integrity-checked plaintext snapshot. On the recovery device, compare it with `age -d -i recovery-key.txt flodo-01.sqlite.age | shasum -a 256` using pipefail. Offline backup encryption is independent of HTTPS and the live database. The regular installer still makes its rollback snapshot in the private directory.

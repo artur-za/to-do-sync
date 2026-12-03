@@ -118,10 +118,11 @@ class HTTPTests(unittest.TestCase):
             class NoRedirect(urllib.request.HTTPRedirectHandler):
                 def redirect_request(self,*args,**kwargs):return None
             opener=urllib.request.build_opener(NoRedirect())
-            def form_request(path,values,cookie_value=None,origin=None):
+            def form_request(path,values,cookie_value=None,origin=None,accept=None):
                 h={'Content-Type':'application/x-www-form-urlencoded'}
                 if cookie_value:h['Cookie']=cookie_value
                 if origin is not None:h['Origin']=origin
+                if accept:h['Accept']=accept
                 req=urllib.request.Request(base+path,data=urllib.parse.urlencode(values).encode(),headers=h)
                 try:
                     with opener.open(req,timeout=5) as r:return r.status,r.read(),r.headers
@@ -131,10 +132,19 @@ class HTTPTests(unittest.TestCase):
                 self.assertEqual(form_request(authorize,fields,cookie,origin)[0],403)
             self.assertEqual(form_request(authorize,fields,origin='https://example.com')[0],400)
             self.assertEqual(form_request(authorize,dict(fields,csrf='invalid'),cookie,'https://example.com')[0],400)
-            code,body,headers=form_request(authorize,fields,cookie,'https://example.com')
-            self.assertEqual(code,303)
+            code,body,headers=form_request(authorize,fields,cookie,'https://example.com','text/html')
+            self.assertEqual(code,200)
+            self.assertEqual(headers['Cache-Control'],'no-store')
+            self.assertNotIn(key['api_key'].encode(),body)
+            callback=html.unescape(re.search(r'<a href="([^"]+)"',body.decode()).group(1))
+            self.assertIn(('content="0;url='+html.escape(callback,quote=True)+'"').encode(),body)
+            self.assertEqual(callback.split('?')[0],args['redirect_uri'])
             self.assertEqual(headers['Referrer-Policy'],'no-referrer')
-            returned=urllib.parse.parse_qs(urllib.parse.urlsplit(headers['Location']).query)
+            code,reused,_=form_request(authorize,fields,cookie,'https://example.com','text/html')
+            self.assertEqual(code,400)
+            self.assertIn('Вернись в ChatGPT'.encode(),reused)
+            self.assertNotIn(key['api_key'].encode(),reused)
+            returned=urllib.parse.parse_qs(urllib.parse.urlsplit(callback).query)
             self.assertEqual(returned['iss'],['https://example.com']);self.assertEqual(returned['state'],[args['state']])
             exchange={'client_id':args['client_id'],'grant_type':'authorization_code','code':returned['code'][0],'code_verifier':verifier,'redirect_uri':args['redirect_uri'],'resource':args['resource']}
             wrong=dict(exchange,code_verifier='x'*64);self.assertEqual(form_request('/index.php?route=oauth-token',wrong)[0],400)

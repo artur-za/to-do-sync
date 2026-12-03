@@ -36,9 +36,9 @@ if(!is_dir($public.'/mini'))mkdir($public.'/mini',0755);
 foreach(new DirectoryIterator(__DIR__.'/public/mini') as $file){if(!$file->isFile())continue;$dest=$public.'/mini/'.$file->getFilename();copy($file->getPathname(),$dest.'.next');chmod($dest.'.next',0644);rename($dest.'.next',$dest);}
 $entry="<?php\ndeclare(strict_types=1);\nrequire ".var_export($private.'/src/http.php',true).";\n";
 file_put_contents($public.'/index.php.next',$entry);chmod($public.'/index.php.next',0644);rename($public.'/index.php.next',$public.'/index.php');
-file_put_contents($public.'/.htaccess',"Options -Indexes\n<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]\n</IfModule>\n");chmod($public.'/.htaccess',0644);
+copy(__DIR__.'/public/.htaccess',$public.'/.htaccess.next');chmod($public.'/.htaccess.next',0644);rename($public.'/.htaccess.next',$public.'/.htaccess');
 copy(__DIR__.'/admin.php',$private.'/admin.php');chmod($private.'/admin.php',0600);
-foreach(['oauth-setup.php','oauth-discovery.php'] as $name){copy(__DIR__.'/'.$name,$private.'/'.$name);chmod($private.'/'.$name,0600);}
+foreach(['oauth-setup.php','oauth-discovery.php','rotate-bot-token.php'] as $name){copy(__DIR__.'/'.$name,$private.'/'.$name);chmod($private.'/'.$name,0600);}
 copy(__DIR__.'/mcp-key.php',$private.'/mcp-key.php');chmod($private.'/mcp-key.php',0600);
 copy(__DIR__.'/cron.py',$private.'/cron.py');chmod($private.'/cron.py',0700);
 // Initialize database before adding cron; an inaccessible data directory fails here.

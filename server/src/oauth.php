@@ -149,7 +149,23 @@ function oauthPage(array $form,string $error=''): never {
     // origin so the browser can submit without revealing the OAuth request URL.
     header('Content-Type: text/html; charset=utf-8');header('Referrer-Policy: origin');header('X-Frame-Options: DENY');header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
     $write=in_array('tasks:write',$form['scopes'],true);$e='oauthEscape';
-    echo '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Подключить Flodo Open</title><style>*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:#172b32;color:#edf3f2;font:16px/1.5 system-ui,-apple-system,sans-serif}.card{width:100%;max-width:420px;padding:28px;border:1px solid #ffffff20;border-radius:24px;background:#ffffff08}h1{font-size:25px;line-height:1.2;margin:16px 0}p{color:#b4c6c7}.mark{font-size:28px;color:#a6e2bb}label{display:block;font-size:14px;margin-bottom:8px}input{width:100%;border:1px solid #ffffff28;border-radius:12px;padding:13px;font:inherit;background:#ffffff09;color:inherit}input:focus{outline:2px solid #75bc98;outline-offset:2px}.buttons{display:flex;gap:12px;margin-top:24px}button{border:0;border-radius:999px;padding:12px 18px;font:inherit;cursor:pointer;background:#ffffff14;color:inherit}button[value=allow]{background:#a6e2bb;color:#143026;flex:1}.error{color:#ffb3af}.small{font-size:13px}</style><main class="card"><div class="mark">✓</div><h1>Подключить Flodo Open</h1><p>Разрешить ChatGPT '.($write?'читать и изменять':'читать').' твои задачи и списки?</p><form method="post" action="'.$e(oauthURLs()['authorize']).'"><input type="hidden" name="request" value="'.$e($form['request']).'"><input type="hidden" name="csrf" value="'.$e($form['csrf']).'"><label for="key">Ключ доступа Flodo Open</label><input id="key" name="api_key" type="password" autocomplete="current-password" placeholder="flodo_mcp_…" spellcheck="false" autofocus><p class="small">Введи ключ, созданный для твоего аккаунта. Ключ не передаётся в ChatGPT — приложение получит отдельный токен доступа.</p>'.($error!==''?'<p role="alert" class="error">'.$e($error).'</p>':'').'<div class="buttons"><button name="decision" value="deny">Отмена</button><button name="decision" value="allow">Подключить</button></div></form></main></html>';exit;
+    echo '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Подключить Flodo Open</title><style>*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:#172b32;color:#edf3f2;font:16px/1.5 system-ui,-apple-system,sans-serif}.card{width:100%;max-width:420px;padding:28px;border:1px solid #ffffff20;border-radius:24px;background:#ffffff08}h1{font-size:25px;line-height:1.2;margin:16px 0}p{color:#b4c6c7}.mark{font-size:28px;color:#a6e2bb}label{display:block;font-size:14px;margin-bottom:8px}input{width:100%;border:1px solid #ffffff28;border-radius:12px;padding:13px;font:inherit;background:#ffffff09;color:inherit}input:focus{outline:2px solid #75bc98;outline-offset:2px}.buttons{display:flex;gap:12px;margin-top:24px}button{border:0;border-radius:999px;padding:12px 18px;font:inherit;cursor:pointer;background:#ffffff14;color:inherit}button[value=deny]{order:-1}button[value=allow]{background:#a6e2bb;color:#143026;flex:1}.error{color:#ffb3af}.small{font-size:13px}</style><main class="card"><div class="mark">✓</div><h1>Подключить Flodo Open</h1><p>Разрешить ChatGPT '.($write?'читать и изменять':'читать').' твои задачи и списки?</p><form method="post" action="'.$e(oauthURLs()['authorize']).'"><input type="hidden" name="request" value="'.$e($form['request']).'"><input type="hidden" name="csrf" value="'.$e($form['csrf']).'"><label for="key">Ключ доступа Flodo Open</label><input id="key" name="api_key" type="password" autocomplete="current-password" placeholder="flodo_mcp_…" spellcheck="false" autofocus><p class="small">Введи ключ, созданный для твоего аккаунта. Ключ не передаётся в ChatGPT — приложение получит отдельный токен доступа.</p>'.($error!==''?'<p role="alert" class="error">'.$e($error).'</p>':'').'<div class="buttons"><button name="decision" value="allow">Подключить</button><button name="decision" value="deny">Отмена</button></div></form></main></html>';exit;
+}
+// A browser may apply the consent form's form-action policy to an entire 303
+// chain. Finish the same-origin POST before navigating to the registered callback.
+function oauthReturn(string $callback): never {
+    if (!str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'text/html')) {
+        header('Location: '.$callback, true, 303);
+        exit;
+    }
+    header('Content-Type: text/html; charset=utf-8');
+    header('X-Frame-Options: DENY');
+    header("Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    $url = oauthEscape($callback);
+    echo '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Возврат в ChatGPT</title>',
+         '<meta http-equiv="refresh" content="0;url=', $url, '">',
+         '<a href="', $url, '" rel="noreferrer">Вернуться в ChatGPT</a></html>';
+    exit;
 }
 function oauthHttp(string $route): never {
     header('Cache-Control: no-store');header('Pragma: no-cache');header('Referrer-Policy: no-referrer');
@@ -172,9 +188,18 @@ function oauthHttp(string $route): never {
                     throw new FlodoOAuthError('access_denied', 'Untrusted form origin', 403);
                 }
                 if((int)($_SERVER['CONTENT_LENGTH']??0)>16384)throw new FlodoOAuthError('invalid_request','Form too large',413);
-                try{$result=oauthApprove($_POST,is_string($browser)?$browser:'');header('Location: '.$result['redirect'],true,303);exit;}
+                try{$result=oauthApprove($_POST,is_string($browser)?$browser:'');oauthReturn($result['redirect']);}
                 catch(FlodoOAuthError $e){
                     if($e->oauthError==='access_denied' && isset($_POST['request'],$_POST['csrf']) && is_string($_POST['request']) && ($r=oauthGet('request',hash('sha256',$_POST['request']))))oauthPage(['request'=>$_POST['request'],'csrf'=>$_POST['csrf'],'scopes'=>$r['scopes']],$e->getMessage());
+                    if ($e->oauthError === 'invalid_request' && str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'text/html')) {
+                        http_response_code(400);
+                        header('Content-Type: text/html; charset=utf-8');
+                        header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+                        echo '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
+                             '<title>Подключение Flodo Open</title><h1>Сессия этой формы завершена</h1>',
+                             '<p>Вернись в ChatGPT и проверь статус Flodo Open. Если подключение ещё ожидает подтверждения, открой новую форму в ChatGPT.</p></html>';
+                        exit;
+                    }
                     throw $e;
                 }
             }
