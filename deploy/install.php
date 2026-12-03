@@ -38,6 +38,7 @@ $entry="<?php\ndeclare(strict_types=1);\nrequire ".var_export($private.'/src/htt
 file_put_contents($public.'/index.php.next',$entry);chmod($public.'/index.php.next',0644);rename($public.'/index.php.next',$public.'/index.php');
 file_put_contents($public.'/.htaccess',"Options -Indexes\n<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]\n</IfModule>\n");chmod($public.'/.htaccess',0644);
 copy(__DIR__.'/admin.php',$private.'/admin.php');chmod($private.'/admin.php',0600);
+foreach(['oauth-setup.php','oauth-discovery.php'] as $name){copy(__DIR__.'/'.$name,$private.'/'.$name);chmod($private.'/'.$name,0600);}
 copy(__DIR__.'/mcp-key.php',$private.'/mcp-key.php');chmod($private.'/mcp-key.php',0600);
 copy(__DIR__.'/cron.py',$private.'/cron.py');chmod($private.'/cron.py',0700);
 // Initialize database before adding cron; an inaccessible data directory fails here.

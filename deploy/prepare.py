@@ -52,7 +52,7 @@ def prepare(settings_path, output):
     output.mkdir(parents=True, mode=0o700)
     shutil.copytree(ROOT / 'server/src', output / 'private/src')
     config = {k: settings[k] for k in ['owner_id', 'bot_token', 'sync_token', 'webhook_secret', 'mini_app_url']}
-    config.update(timezone=settings.get('timezone', 'Europe/Moscow'), transport=settings.get('transport', 'polling'), telegram_api_ip=settings.get('telegram_api_ip'))
+    config.update(public_url=base, timezone=settings.get('timezone', 'Europe/Moscow'), transport=settings.get('transport', 'polling'), telegram_api_ip=settings.get('telegram_api_ip'))
     blob = base64.b64encode(json.dumps(config).encode()).decode()
     config_path = output / 'private/config.php'
     config_path.write_text("<?php\n$c=json_decode(base64_decode('" + blob + "'),true,512,JSON_THROW_ON_ERROR);\n$c['data_dir']=__DIR__.'/data';\nreturn $c;\n")
@@ -62,7 +62,7 @@ def prepare(settings_path, output):
     for asset in ASSETS:
         shutil.copy2(ROOT / 'mini-app' / asset, mini_dir / asset)
     (mini_dir / 'config.mjs').write_text('export const BOT_USERNAME=' + json.dumps(settings['bot_username']) + ";\nexport const API_URL='../index.php?route=mini-sync';\n")
-    for asset in ['install.php', 'admin.php', 'cron.py', 'mcp-key.php']:
+    for asset in ['install.php', 'admin.php', 'cron.py', 'mcp-key.php', 'oauth-setup.php', 'oauth-discovery.php']:
         shutil.copy2(ROOT / 'deploy' / asset, output / asset)
     private_json(output / 'client.json', {'endpoint': base + '/index.php?route=sync', 'token': settings['sync_token']})
     (output / 'public-url.txt').write_text(base)

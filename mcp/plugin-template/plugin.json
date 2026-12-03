@@ -1,19 +1,25 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "flodo-open",
-  "version": "1.0.0",
-  "description": "Manage your personal Flodo Open tasks, lists and reminders through a private API key.",
-  "author": {"name": "Flodo Open"},
+  "version": "1.1.0",
+  "description": "Manage personal Flodo Open tasks, lists and reminders with OAuth in ChatGPT.",
+  "author": {
+    "name": "Flodo Open"
+  },
   "license": "MIT",
-  "extensions": {"com.openai": {"interface": {
-    "displayName": "Flodo Open",
-    "shortDescription": "Задачи, списки и напоминания",
-    "longDescription": "Работа с личными задачами Flodo Open: чтение, поиск, создание, редактирование, перенос, завершение и восстановление. Подключение по отдельному API key без OAuth.",
-    "developerName": "Flodo Open",
-    "category": "Productivity",
-    "capabilities": [],
-    "logo": "./assets/icon.svg",
-    "composerIcon": "./assets/icon.svg",
-    "defaultPrompt": "Покажи мои задачи на сегодня в Flodo Open."
-  }}}
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Flodo Open",
+        "shortDescription": "Задачи, списки и напоминания",
+        "longDescription": "Работа с личными задачами Flodo Open: чтение, поиск, создание, редактирование, перенос, завершение и восстановление. Подключение в ChatGPT через OAuth с подтверждением на странице Flodo Open.",
+        "developerName": "Flodo Open",
+        "category": "Productivity",
+        "capabilities": [],
+        "logo": "./assets/icon.svg",
+        "composerIcon": "./assets/icon.svg",
+        "defaultPrompt": "Покажи мои задачи на сегодня в Flodo Open."
+      }
+    }
+  }
 }

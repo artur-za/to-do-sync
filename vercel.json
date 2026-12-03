@@ -3,17 +3,57 @@
   "buildCommand": "node deploy/build-vercel.mjs",
   "outputDirectory": "public",
   "functions": {
-    "api/*.php": {"runtime": "vercel-php@0.9.0", "maxDuration": 60}
+    "api/*.php": {
+      "runtime": "vercel-php@0.9.0",
+      "maxDuration": 60
+    }
   },
   "rewrites": [
-    {"source": "/index.php", "destination": "/api/index.php"},
-    {"source": "/mini/index.php", "destination": "/mini/index.html"}
+    {
+      "source": "/.well-known/oauth-authorization-server/:path*",
+      "destination": "/api/index.php?route=oauth-metadata"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/:path*",
+      "destination": "/api/index.php?route=oauth-resource"
+    },
+    {
+      "source": "/index.php",
+      "destination": "/api/index.php"
+    },
+    {
+      "source": "/mini/index.php",
+      "destination": "/mini/index.html"
+    }
   ],
-  "redirects": [{"source": "/", "destination": "/mini/", "permanent": false}],
-  "headers": [{"source": "/mini/(.*)", "headers": [
-    {"key": "Cache-Control", "value": "no-store"},
-    {"key": "Referrer-Policy", "value": "no-referrer"},
-    {"key": "X-Content-Type-Options", "value": "nosniff"},
-    {"key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'"}
-  ]}]
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/mini/",
+      "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/mini/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+        }
+      ]
+    }
+  ]
 }

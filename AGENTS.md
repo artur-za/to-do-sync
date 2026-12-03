@@ -25,10 +25,11 @@ Read README.md and DEPLOY.md before acting. Use docs/SSH.md or docs/VERCEL.md fo
 
 ## MCP
 
-- MCP uses a separate API key, never the Mac sync token or Telegram token. Only SHA-256 key hashes are stored in `meta` under `mcp-key:<id>`; include these rows in full database migration/backups.
-- The `route=mcp` endpoint must be routed before Mac Bearer authentication. It accepts only MCP keys, validates Origin when present and uses stateless Streamable HTTP. No OAuth or anonymous task access.
+- MCP supports OAuth authorization-code + S256 PKCE for ChatGPT and separate API keys for other clients, never the Mac sync token or Telegram token. Only SHA-256 key hashes are stored in `meta` under `mcp-key:<id>`; include these rows in full database migration/backups.
+- The `route=mcp` endpoint must be routed before Mac Bearer authentication. It accepts MCP keys or audience-bound OAuth access tokens, validates Origin when present and uses stateless Streamable HTTP. Anonymous calls expose only OAuth metadata, never tasks.
+- OAuth login must authenticate the owner with a valid scoped MCP key on the Flodo consent page. Preserve exact registered redirects, state/issuer echo, browser/CSRF binding, one-use codes, resource binding, refresh rotation/reuse revocation and parent-key revocation. Keep all `oauth:*` meta rows during deployment/migration.
 - Existing-task writes require `expected_version`; keep compare-and-swap and revision updates in one transaction. Deletes retain an undo archive plus tombstone. Never bypass column ownership when adding tools.
-- See docs/MCP.md. Run `php server/tests/mcp.php`, HTTP tests, and PostgreSQL CI after backend changes. Do not print API keys or include them in plugin archives.
+- See docs/MCP.md. Run `php server/tests/mcp.php`, `php server/tests/oauth.php`, HTTP tests, and PostgreSQL CI after backend changes. Do not print API keys or include them in plugin archives.
 
 ## Preserve data
 

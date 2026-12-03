@@ -34,6 +34,7 @@ function mcpAuthenticate(string $authorization, string $customHeader=''): ?array
         if (!preg_match('/^Bearer ([A-Za-z0-9_.-]+)$/iD',$authorization,$match)) return null;
         $key=$match[1];
     }
+    if ($customHeader==='' && str_starts_with($key,'flodo_at_')) return oauthAuthenticate($key);
     if (!preg_match('/^flodo_mcp_([a-f0-9]{16})\.[A-Za-z0-9_-]{43}$/D',$key,$match)) return null;
     $q=db()->prepare('SELECT value FROM meta WHERE key=?');$q->execute(['mcp-key:'.$match[1]]);$raw=$q->fetchColumn();
     if ($raw===false) return null;
@@ -209,7 +210,7 @@ function mcpCallTool(string $name,array $args,array $principal): array {
             try {
                 $result=mcpWriteTool($name,$args);
                 // Auth was checked before the write lock; reject a key revoked in the meantime.
-                if (!mcpKeyStillActive($principal['id'])) throw new McpToolError('key_revoked','API key was revoked');
+                if (!mcpKeyStillActive($principal['id']) || (isset($principal['oauth_family']) && !oauthGrantActive($principal['oauth_family']))) throw new McpToolError('key_revoked','API key was revoked');
                 db()->exec('COMMIT');
             } catch(Throwable $e) {db()->exec('ROLLBACK');throw $e;}
         } elseif ($name==='get_board') {
@@ -275,7 +276,11 @@ function mcpInvoke(stdClass $p,array $principal): array {
 function mcpHttp(): never {
     if (!mcpOriginAllowed($_SERVER['HTTP_ORIGIN']??null)) jsonReply(['error'=>'origin_not_allowed'],403);
     $principal=mcpAuthenticate($_SERVER['HTTP_AUTHORIZATION']??$_SERVER['REDIRECT_HTTP_AUTHORIZATION']??'',$_SERVER['HTTP_X_API_KEY']??'');
-    if (!$principal) {header('WWW-Authenticate: Bearer realm="Flodo Open MCP"');jsonReply(['error'=>'invalid_api_key'],401);}
+    if (!$principal) {
+        $settings=oauthSettings();$challenge='Bearer realm="Flodo Open MCP"';
+        if($settings)$challenge.=', resource_metadata="'.oauthURLs()['protected'].'", scope="tasks:read tasks:write"';
+        header('WWW-Authenticate: '.$challenge);jsonReply(['error'=>'authentication_required'],401);
+    }
     if ($_SERVER['REQUEST_METHOD']!=='POST') {header('Allow: POST');jsonReply(['error'=>'method_not_allowed'],405);}
     if (!preg_match('~^application/json(?:\s*;|$)~i',$_SERVER['CONTENT_TYPE']??'')) jsonReply(['error'=>'unsupported_media_type'],415);
     $protocol=$_SERVER['HTTP_MCP_PROTOCOL_VERSION']??null;
@@ -289,3 +294,5 @@ function mcpHttp(): never {
     if ($response===null) {http_response_code(202);exit;}
     jsonReply($response,isset($response['error']) && $response['error']['code']===-32600 ? 400 : 200);
 }
+
+require_once __DIR__.'/oauth.php';

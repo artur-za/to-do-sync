@@ -1,4 +1,4 @@
-# Flodo Open MCP — API key, no OAuth
+# Flodo Open MCP — OAuth for ChatGPT, API keys for other clients
 
 The endpoint lives on the existing Flodo Open server and uses the same database and sync revisions as Mac/Mini App. There is no second task store and no extra always-running process.
 
@@ -8,6 +8,34 @@ The endpoint lives on the existing Flodo Open server and uses the same database 
 - Auth: `Authorization: Bearer <MCP_API_KEY>`. Alternatively `X-API-Key`; sending both headers is rejected. Keys in URLs are not accepted.
 - Supported protocol versions: 2024-11-05, 2025-03-26, 2025-06-18. A newer initialize negotiates 2025-06-18. Subsequent unsupported MCP-Protocol-Version headers return 400.
 - Missing/bad/revoked key → 401. A supplied foreign Origin → 403. A valid notification → 202 without a body. Notifications cannot execute mutating tools.
+
+## ChatGPT OAuth
+
+ChatGPT custom MCP connections cannot supply a custom API key. Use OAuth in ChatGPT; an SDK test with a manually supplied header does not prove ChatGPT connection compatibility.
+
+The single-owner OAuth adapter lives on the same Flodo server. The owner enters an existing MCP API key **on the Flodo consent page**, not in ChatGPT. ChatGPT receives a separate short-lived access token and rotating refresh token. The key is not sent to ChatGPT or persisted in plaintext by the consent handler.
+
+Configure the canonical public base URL once (no token output):
+
+```sh
+php /PRIVATE/oauth-setup.php https://DOMAIN/APP_PATH
+php /PRIVATE/oauth-discovery.php /ABSOLUTE/DOMAIN_DOCUMENT_ROOT
+```
+
+For an existing deployment, both helpers also accept `--config /PRIVATE/config.php --source /PRIVATE/src` before positional arguments. The discovery helper adds targeted rules inside the domain root's `.well-known/.htaccess`, preserving unrelated rules. The domain root is not necessarily the app directory. On Vercel the repository rewrites supply discovery and PUBLIC_URL supplies the canonical base.
+
+- Resource: `https://DOMAIN/APP_PATH/index.php?route=mcp`.
+- Public client ID: `flodo-open-chatgpt`; token endpoint auth method `none`; **no client secret**.
+- Scopes: `tasks:read tasks:write` (or only tasks:read with a read-only key).
+- Authorization metadata: `index.php?route=oauth-metadata`, also RFC 8414 `/.well-known/oauth-authorization-server/APP_PATH` on the domain root.
+- Protected-resource metadata: `index.php?route=oauth-resource`; the MCP 401 challenge advertises this exact URL.
+- Discovery is anonymous; all task tools remain authenticated.
+- Registered redirects: `https://chatgpt.com/connector_platform_oauth_redirect` and the legacy `https://chat.openai.com/connector_platform_oauth_redirect`. Matching is exact. Issuer identification is advertised and `iss` is echoed with `state` in success and denial redirects, allowing ChatGPT's stable callback mode.
+- S256 PKCE required. Authorization form expires in 10 minutes, binds a secure HttpOnly SameSite browser cookie plus CSRF token, and limits failed attempts. Codes expire in 2 minutes and are single-use.
+- Access tokens expire in 1 hour; refresh grants expire after 30 days. Refresh tokens rotate; replay revokes the grant family. The `oauth-revoke` endpoint supports RFC 7009 revocation. Revoking the owner MCP key invalidates every linked OAuth grant immediately.
+- Only token hashes are persisted in the existing `meta` table. Preserve **all oauth:* and mcp-key:* rows** in full backups/migrations.
+
+The portable plugin now defaults to OAuth with the pre-registered public client. Install/update it, choose Connect, then authenticate on the Flodo page. In a manually created ChatGPT MCP connection, select OAuth and provide the public client ID above, leaving the secret empty. An OAuth server/SDK test does not prove that the user completed ChatGPT's final connection; report that step separately.
 
 ## Issue, inspect and revoke keys
 
@@ -33,9 +61,9 @@ php deploy/mcp-key.php --config /PRIVATE/config.php --source /PRIVATE/src create
 
 On Vercel run this CLI in an authorized environment with the existing Production DB connection and config.vercel.php, retaining the required app environment values. Do not put the creation command behind a public HTTP endpoint. Database migrations must preserve `mcp-key:*` meta rows. A separate key can be issued for each client; no key grants access to billing, SSH or Telegram credentials.
 
-## Connect a client
+## Connect an API-key-capable client
 
-Choose Streamable HTTP, use the endpoint above, select API-key/Bearer auth, and paste only the `api_key` value from the private creation output into the client's credential field. No OAuth sign-in or discovery endpoint is required.
+For ChatGPT use the OAuth section above. In other clients, choose Streamable HTTP, use the endpoint above, select API-key/Bearer auth, and paste only the `api_key` value from the private creation output into the client's credential field. No OAuth sign-in or discovery endpoint is required.
 
 For clients with JSON configuration and literal HTTP headers (store the resulting filled configuration privately):
 
@@ -52,13 +80,13 @@ For clients with JSON configuration and literal HTTP headers (store the resultin
 
 Check your client's secret/environment substitution syntax before replacing the placeholder; it differs between clients. Never commit a filled config.
 
-To build a private portable plugin with API-key connection metadata and no packaged credentials:
+To build a private portable plugin with OAuth connection metadata and no packaged credentials:
 
 ```sh
 python3 deploy/mcp-plugin.py --endpoint 'https://DOMAIN/index.php?route=mcp' --output /tmp/flodo-open-plugin
 ```
 
-The output ZIP includes Agent Plugins 1.0 manifests, a skill and icon. OpenAI auth metadata is `auth.type=api_key`, `headerScheme=bearer`. Saving/importing a plugin is separate from entering its API key; a successful archive upload does not prove a client is authenticated.
+The output ZIP includes Agent Plugins 1.0 manifests, a skill and icon. OpenAI auth metadata is `auth.type=oauth` with a provided public client and `tokenEndpointAuthMethod=none`. Use `--auth api-key` only for clients that support that connection flow; it does not add an API-key field to ChatGPT. Saving/importing a plugin is separate from entering its API key; a successful archive upload does not prove a client is authenticated.
 
 ## Tools and integrity
 
@@ -77,6 +105,7 @@ Read-only keys expose `get_board`, `list_tasks`, `get_task`, `list_lists`. Full 
 
 ```sh
 php server/tests/mcp.php
+php server/tests/oauth.php
 python3 -m unittest discover -s deploy/tests -v
 ```
 
@@ -90,6 +119,9 @@ npm ci --prefix mcp
 node mcp/smoke.mjs --read-only
 # Full smoke test creates and deletes only its own disposable task:
 node mcp/smoke.mjs
+# OAuth browser-form / SDK verification (use a temporary test key):
+# Set FLODO_MCP_URL and FLODO_MCP_TEST_API_KEY securely.
+node mcp/oauth-smoke.mjs
 ```
 
 Never print the environment or creation output. Verification of the live endpoint should report statuses only, not private task contents.
