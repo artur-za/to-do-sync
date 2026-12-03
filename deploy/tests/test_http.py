@@ -96,7 +96,7 @@ class HTTPTests(unittest.TestCase):
         import base64,hashlib,html,re,urllib.parse
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);settings=root/'settings.json'
-            settings.write_text(json.dumps({'public_url':'https://example.com','owner_id':'123456','bot_username':'example_test_bot','bot_token':'123456:'+('a'*35)}))
+            settings.write_text(json.dumps({'public_url':'https://example.com','mini_app_url':'https://mini.example.com','owner_id':'123456','bot_username':'example_test_bot','bot_token':'123456:'+('a'*35)}))
             bundle=m.prepare(settings,root/'bundle');public=root/'public';private=root/'private'
             subprocess.run(['php',str(bundle/'install.php'),str(public),str(private)],check=True,capture_output=True)
             key=json.loads(subprocess.check_output(['php',str(private/'mcp-key.php'),'create','OAuth HTTP test']))
@@ -110,6 +110,7 @@ class HTTPTests(unittest.TestCase):
             args={'client_id':'flodo-open-chatgpt','redirect_uri':'https://chatgpt.com/connector_platform_oauth_redirect','response_type':'code','state':'state-for-http-test','code_challenge':challenge,'code_challenge_method':'S256','resource':'https://example.com/index.php?route=mcp','scope':'tasks:read tasks:write'}
             code,body,headers=self.request(base,'/index.php?route=oauth-authorize&'+urllib.parse.urlencode(args))
             self.assertEqual(code,200);self.assertIn(b'type="password"',body);self.assertEqual(headers['X-Frame-Options'],'DENY')
+            self.assertEqual(headers.get_all('Referrer-Policy'),['origin'])
             self.assertIn('HttpOnly',headers['Set-Cookie']);self.assertIn('; secure;',headers['Set-Cookie'].lower())
             cookie=headers['Set-Cookie'].split(';')[0]
             fields={name:html.unescape(re.search('name="'+name+'" value="([^"]+)"',body.decode()).group(1)) for name in ['request','csrf']}
@@ -117,16 +118,22 @@ class HTTPTests(unittest.TestCase):
             class NoRedirect(urllib.request.HTTPRedirectHandler):
                 def redirect_request(self,*args,**kwargs):return None
             opener=urllib.request.build_opener(NoRedirect())
-            def form_request(path,values,cookie_value=None):
+            def form_request(path,values,cookie_value=None,origin=None):
                 h={'Content-Type':'application/x-www-form-urlencoded'}
                 if cookie_value:h['Cookie']=cookie_value
+                if origin is not None:h['Origin']=origin
                 req=urllib.request.Request(base+path,data=urllib.parse.urlencode(values).encode(),headers=h)
                 try:
                     with opener.open(req,timeout=5) as r:return r.status,r.read(),r.headers
                 except urllib.error.HTTPError as e:return e.code,e.read(),e.headers
-            self.assertEqual(form_request('/index.php?route=oauth-authorize',fields)[0],400)
-            code,body,headers=form_request('/index.php?route=oauth-authorize',fields,cookie)
+            authorize='/index.php?route=oauth-authorize'
+            for origin in [None,'null','https://mini.example.com']:
+                self.assertEqual(form_request(authorize,fields,cookie,origin)[0],403)
+            self.assertEqual(form_request(authorize,fields,origin='https://example.com')[0],400)
+            self.assertEqual(form_request(authorize,dict(fields,csrf='invalid'),cookie,'https://example.com')[0],400)
+            code,body,headers=form_request(authorize,fields,cookie,'https://example.com')
             self.assertEqual(code,303)
+            self.assertEqual(headers['Referrer-Policy'],'no-referrer')
             returned=urllib.parse.parse_qs(urllib.parse.urlsplit(headers['Location']).query)
             self.assertEqual(returned['iss'],['https://example.com']);self.assertEqual(returned['state'],[args['state']])
             exchange={'client_id':args['client_id'],'grant_type':'authorization_code','code':returned['code'][0],'code_verifier':verifier,'redirect_uri':args['redirect_uri'],'resource':args['resource']}
